@@ -12,11 +12,19 @@ namespace MerutoLabs.QuickSceneValidator.Editor
 {
     public sealed class QuickSceneValidatorWindow : EditorWindow
     {
-        private readonly List<string> findings = new List<string>();
+        public sealed class Finding
+        {
+            public string Message;
+            public MessageType Severity;
+            public UnityEngine.Object Target;
+        }
+
+        private readonly List<Finding> findings = new List<Finding>();
         private Vector2 scroll;
         private string sceneSource = "Global Build Settings";
         private int enabledScenesCount;
         private int missingScriptObjects;
+        private int readWriteTextures;
         private int emptyGameObjects;
         private string lastRun = "-";
 
@@ -24,7 +32,7 @@ namespace MerutoLabs.QuickSceneValidator.Editor
         public static void ShowWindow()
         {
             var win = GetWindow<QuickSceneValidatorWindow>("Quick Scene Validator");
-            win.minSize = new Vector2(560f, 420f);
+            win.minSize = new Vector2(600f, 440f);
             win.Show();
         }
 
@@ -37,11 +45,11 @@ namespace MerutoLabs.QuickSceneValidator.Editor
         {
             using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
             {
-                GUILayout.Label("Meruto Labs  ·  Quick Scene & Build Validator (Free)", EditorStyles.boldLabel);
+                GUILayout.Label("Meruto Labs  ·  Quick Scene & Build Validator v1.1 (Free)", EditorStyles.boldLabel);
                 GUILayout.FlexibleSpace();
                 if (GUILayout.Button("Rescan", EditorStyles.toolbarButton, GUILayout.Width(72f)))
                     RunValidation();
-                if (GUILayout.Button("Copy Checklist", EditorStyles.toolbarButton, GUILayout.Width(100f)))
+                if (GUILayout.Button("Copy Checklist", EditorStyles.toolbarButton, GUILayout.Width(104f)))
                     EditorGUIUtility.systemCopyBuffer = BuildSummaryText();
             }
 
@@ -51,6 +59,7 @@ namespace MerutoLabs.QuickSceneValidator.Editor
                 GUILayout.Space(8f);
                 DrawStat("Build Scenes", enabledScenesCount.ToString(), sceneSource);
                 DrawStat("Missing Scripts", missingScriptObjects.ToString(), "In loaded scenes");
+                DrawStat("R/W Textures", readWriteTextures.ToString(), "2x RAM footprint");
                 DrawStat("Findings", findings.Count.ToString(), $"Last scan: {lastRun}");
                 GUILayout.Space(8f);
             }
@@ -59,13 +68,22 @@ namespace MerutoLabs.QuickSceneValidator.Editor
             scroll = EditorGUILayout.BeginScrollView(scroll);
             if (findings.Count == 0)
             {
-                EditorGUILayout.HelpBox("All quick pre-build checks passed! Zero scene or build-list warnings.", MessageType.Info);
+                EditorGUILayout.HelpBox("All quick pre-build checks passed! Zero scene, script, or texture R/W warnings.", MessageType.Info);
             }
             else
             {
                 for (int i = 0; i < findings.Count; i++)
                 {
-                    EditorGUILayout.HelpBox(findings[i], MessageType.Warning);
+                    Finding f = findings[i];
+                    using (new EditorGUILayout.HorizontalScope())
+                    {
+                        EditorGUILayout.HelpBox(f.Message, f.Severity);
+                        if (f.Target != null && GUILayout.Button("Select", GUILayout.Width(64f), GUILayout.Height(38f)))
+                        {
+                            Selection.activeObject = f.Target;
+                            EditorGUIUtility.PingObject(f.Target);
+                        }
+                    }
                 }
             }
             EditorGUILayout.EndScrollView();
@@ -73,22 +91,22 @@ namespace MerutoLabs.QuickSceneValidator.Editor
             EditorGUILayout.Space(4f);
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
             {
-                GUILayout.Label("Need Full Texture/Audio RAM Audits, 1-Click Batch Fix & Unused Asset Cleaning?", EditorStyles.miniBoldLabel);
+                GUILayout.Label("Need 1-Click Batch Texture/Audio Fixes, Unused Asset Cleaning & Dependency Graphs?", EditorStyles.miniBoldLabel);
                 using (new EditorGUILayout.HorizontalScope())
                 {
-                    if (GUILayout.Button("Project Health Auditor ($14)", GUILayout.Height(24f)))
-                        Application.OpenURL("https://mertskz.gumroad.com/l/fwpdql");
-                    if (GUILayout.Button("Build Size Cleaner ($19)", GUILayout.Height(24f)))
-                        Application.OpenURL("https://mertskz.gumroad.com/l/gzwiev");
+                    if (GUILayout.Button("Winter Mega Bundle ($29 · 8 Packs)", GUILayout.Height(24f)))
+                        Application.OpenURL("https://itch.io/s/237606/unity-6-dev-horrorkit-winter-mega-bundle-all-8-packages");
+                    if (GUILayout.Button("6-Tool Studio Suite ($34)", GUILayout.Height(24f)))
+                        Application.OpenURL("https://mertskz.gumroad.com/l/pixbm");
                     if (GUILayout.Button("All Meruto Labs Tools", GUILayout.Height(24f)))
-                        Application.OpenURL("https://mertskz.gumroad.com");
+                        Application.OpenURL("https://meruto-labs.github.io/");
                 }
             }
         }
 
-        public static List<string> EvaluateProject(out string source, out int enabledCount, out int missingScripts, out int emptyCount)
+        public static List<Finding> EvaluateProject(out string source, out int enabledCount, out int missingScripts, out int rwTextures, out int emptyCount)
         {
-            var issues = new List<string>();
+            var issues = new List<Finding>();
             source = "Global Build Settings";
             EditorBuildSettingsScene[] scenes = EditorBuildSettings.scenes;
 
@@ -110,20 +128,20 @@ namespace MerutoLabs.QuickSceneValidator.Editor
                     if (s == null || !s.enabled) continue;
                     enabledCount++;
                     if (string.IsNullOrEmpty(s.path) || AssetDatabase.LoadAssetAtPath<SceneAsset>(s.path) == null)
-                        issues.Add($"Missing enabled scene in {source}: '{s.path}'");
+                        issues.Add(new Finding { Message = $"Missing enabled scene in {source}: '{s.path}'", Severity = MessageType.Error });
                     else if (!seen.Add(s.path))
-                        issues.Add($"Duplicate enabled scene in {source}: '{s.path}'");
+                        issues.Add(new Finding { Message = $"Duplicate enabled scene in {source}: '{s.path}'", Severity = MessageType.Warning });
                 }
             }
 
             if (enabledCount == 0)
-                issues.Add($"Zero enabled scenes found in {source}. Add at least one scene before building.");
+                issues.Add(new Finding { Message = $"Zero enabled scenes found in {source}. Add at least one scene before building.", Severity = MessageType.Error });
 
             if (EditorUserBuildSettings.development)
-                issues.Add("Development Build is currently ENABLED in Build Settings. Disable for production release.");
+                issues.Add(new Finding { Message = "Development Build is currently ENABLED in Build Settings. Disable for production release.", Severity = MessageType.Warning });
 
             if (string.IsNullOrWhiteSpace(PlayerSettings.bundleVersion))
-                issues.Add("PlayerSettings.bundleVersion is empty.");
+                issues.Add(new Finding { Message = "PlayerSettings.bundleVersion is empty.", Severity = MessageType.Warning });
 
             missingScripts = 0;
             emptyCount = 0;
@@ -136,16 +154,49 @@ namespace MerutoLabs.QuickSceneValidator.Editor
                     InspectHierarchy(roots[r].transform, sc.name, issues, ref missingScripts, ref emptyCount);
             }
 
+            // Fast Read/Write Enabled texture spot-check under Assets/ (bounded to keep rescan instant)
+            rwTextures = 0;
+            UnityEngine.Object firstRwTex = null;
+            string[] texGuids = AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets" });
+            int limit = Math.Min(texGuids.Length, 1200);
+            for (int i = 0; i < limit; i++)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(texGuids[i]);
+                if (string.IsNullOrEmpty(path)) continue;
+                var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+                if (importer != null && importer.isReadable)
+                {
+                    rwTextures++;
+                    if (firstRwTex == null)
+                        firstRwTex = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+                }
+            }
+
+            if (rwTextures > 0)
+            {
+                issues.Add(new Finding
+                {
+                    Message = $"Found {rwTextures} texture(s) under Assets/ with Read/Write Enabled (doubles runtime RAM). Select to inspect or batch-fix in Project Health Auditor.",
+                    Severity = MessageType.Warning,
+                    Target = firstRwTex
+                });
+            }
+
             return issues;
         }
 
-        private static void InspectHierarchy(Transform t, string sceneName, List<string> issues, ref int missingScripts, ref int emptyCount)
+        private static void InspectHierarchy(Transform t, string sceneName, List<Finding> issues, ref int missingScripts, ref int emptyCount)
         {
             int m = GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(t.gameObject);
             if (m > 0)
             {
                 missingScripts += m;
-                issues.Add($"Scene '{sceneName}' -> '{t.name}' has {m} missing MonoBehaviour script(s).");
+                issues.Add(new Finding
+                {
+                    Message = $"Scene '{sceneName}' -> '{t.name}' has {m} missing MonoBehaviour script(s).",
+                    Severity = MessageType.Error,
+                    Target = t.gameObject
+                });
             }
             if (t.childCount == 0 && t.GetComponents<Component>().Length <= 1)
                 emptyCount++;
@@ -157,7 +208,7 @@ namespace MerutoLabs.QuickSceneValidator.Editor
         private void RunValidation()
         {
             findings.Clear();
-            findings.AddRange(EvaluateProject(out sceneSource, out enabledScenesCount, out missingScriptObjects, out emptyGameObjects));
+            findings.AddRange(EvaluateProject(out sceneSource, out enabledScenesCount, out missingScriptObjects, out readWriteTextures, out emptyGameObjects));
             lastRun = DateTime.Now.ToString("HH:mm:ss");
             Repaint();
         }
@@ -168,8 +219,9 @@ namespace MerutoLabs.QuickSceneValidator.Editor
             sb.AppendLine($"# Quick Scene & Build Validation ({DateTime.Now:yyyy-MM-dd HH:mm})");
             sb.AppendLine($"- Source: {sceneSource} ({enabledScenesCount} enabled scene(s))");
             sb.AppendLine($"- Missing Scripts in Loaded Scenes: {missingScriptObjects}");
+            sb.AppendLine($"- Read/Write Enabled Textures: {readWriteTextures}");
             sb.AppendLine($"- Findings: {findings.Count}");
-            for (int i = 0; i < findings.Count; i++) sb.AppendLine($"  - {findings[i]}");
+            for (int i = 0; i < findings.Count; i++) sb.AppendLine($"  - [{findings[i].Severity}] {findings[i].Message}");
             return sb.ToString();
         }
 
