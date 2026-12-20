@@ -104,6 +104,15 @@ namespace MerutoLabs.QuickSceneValidator.Editor
             }
         }
 
+        /// <summary>Backward-compatible v1.0 overload returning plain message strings.</summary>
+        public static List<string> EvaluateProject(out string source, out int enabledCount, out int missingScripts, out int emptyCount)
+        {
+            List<Finding> list = EvaluateProject(out source, out enabledCount, out missingScripts, out _, out emptyCount);
+            var msgs = new List<string>(list.Count);
+            for (int i = 0; i < list.Count; i++) msgs.Add(list[i].Message);
+            return msgs;
+        }
+
         public static List<Finding> EvaluateProject(out string source, out int enabledCount, out int missingScripts, out int rwTextures, out int emptyCount)
         {
             var issues = new List<Finding>();
