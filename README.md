@@ -23,9 +23,11 @@ A lightweight, zero-dependency **Unity 6 & Unity 2022.3+** Editor window that ca
 ## Full Pro Unity 6 Editor Suite (Winter Sale 2026 — Through Jan 5)
 Need deep **Texture/Audio RAM audits with 1-click batch fixes**, **Unused Asset & Build Size Cleaning**, **Reverse Dependency Graphs**, **PlayMode Changes Saving**, **Save Data Inspection**, or **CCTV Horror Security Systems**?
 
+> Winter Sale (ends Jan 5, 2027): 40% OFF via code WINTER40 — links below auto-apply the discount.
+
 - **Winter Sale 2026 Mega Bundle (All 8 Unity 6 Packages — Save 74% / $29):** https://itch.io/s/237606/unity-6-dev-horrorkit-winter-mega-bundle-all-8-packages
-- **Unity 6 Complete 6-Tool Studio Suite on Gumroad (Use code `WINTER40` for 40% OFF):** https://mertskz.gumroad.com/l/pixbm
-- **HorrorKit — CCTV Security Monitor & Anomaly System (Use code `WINTER40` for 40% OFF):** https://mertskz.gumroad.com/l/iqnqo
+- **Unity 6 Complete 6-Tool Studio Suite on Gumroad (Use code `WINTER40` for 40% OFF):** https://mertskz.gumroad.com/l/pixbm/WINTER40
+- **HorrorKit — CCTV Security Monitor & Anomaly System (Use code `WINTER40` for 40% OFF):** https://mertskz.gumroad.com/l/iqnqo/WINTER40
 
 ## License
 MIT License — Copyright (c) 2026 Meruto Labs
